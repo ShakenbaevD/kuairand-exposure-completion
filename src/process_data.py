@@ -101,6 +101,19 @@ def cluster_boot_rates(df, rng, n_boot):
     return 100 * s[idx].sum(axis=1) / n[idx].sum(axis=1)
 
 
+def paired_diff_boot(df, rng, n_boot):
+    """Bootstrap of CR(personalized) - CR(random) in p.p., resampling USERS jointly.
+
+    Every user appears in both groups, so a resampled user keeps the views of both
+    groups (paired user-cluster bootstrap, requested in peer review).
+    """
+    g = df.groupby(["user_id", "is_rand"])["completed"].agg(["sum", "size"]).unstack(fill_value=0)
+    s0, n0 = g[("sum", 0)].to_numpy(float), g[("size", 0)].to_numpy(float)  # personalized
+    s1, n1 = g[("sum", 1)].to_numpy(float), g[("size", 1)].to_numpy(float)  # random
+    idx = rng.integers(0, len(g), size=(n_boot, len(g)))
+    return 100 * (s0[idx].sum(1) / n0[idx].sum(1) - s1[idx].sum(1) / n1[idx].sum(1))
+
+
 def boot_stat_ci(x, stat, rng, n_boot, alpha=0.05):
     """Percentile bootstrap CI of a statistic of a 1-D sample (rows resampled)."""
     x = np.asarray(x, float)
@@ -150,20 +163,23 @@ def build_summary(df, quality, cfg):
             quality.loc[quality["group"] == GROUPS[is_rand], "invalid_share_pct"].iloc[0])
         rows.append(row)
 
+    tab_rows = []
+    for is_rand in (0, 1):
+        for tab, sub in df[df["is_rand"] == is_rand].groupby("tab"):
+            row, _ = summarize(sub, rng, p["n_boot"], p["quantile_sample"], with_quantile_ci=False)
+            row.update(scope="tab", group=GROUPS[is_rand], tab=int(tab))
+            tab_rows.append(row)
+
     if len(group_boots[0]) and len(group_boots[1]):
-        diff = group_boots[0] - group_boots[1]  # independent groups -> pairwise difference
+        # Drawn after the per-tab rows so that all other intervals keep their seeds.
+        diff = paired_diff_boot(df, rng, p["n_boot"])
         d0, d1 = rows[0], rows[1]
         lo, hi = _pct_ci(diff)
         rows.append({"scope": "difference", "group": DIFF_LABEL, "tab": np.nan,
                      "n_views": d0["n_views"] + d1["n_views"],
                      "completion_rate_pct": d0["completion_rate_pct"] - d1["completion_rate_pct"],
                      "cr_ci_low_pct": lo, "cr_ci_high_pct": hi})
-
-    for is_rand in (0, 1):
-        for tab, sub in df[df["is_rand"] == is_rand].groupby("tab"):
-            row, _ = summarize(sub, rng, p["n_boot"], p["quantile_sample"], with_quantile_ci=False)
-            row.update(scope="tab", group=GROUPS[is_rand], tab=int(tab))
-            rows.append(row)
+    rows.extend(tab_rows)
 
     cols = ["scope", "group", "tab", "n_views", "n_users", "completion_rate_pct",
             "cr_ci_low_pct", "cr_ci_high_pct", "watch_mean_s", "watch_sd_s",
@@ -236,7 +252,7 @@ def results_table_md(summary, quality, model):
         d = diff.iloc[0]
         text += (f"\n\nDifference in completion rate (Personalized − Random): "
                  f"**{_fmt(d.completion_rate_pct)} p.p.** "
-                 f"(95% bootstrap CI [{_fmt(d.cr_ci_low_pct)}, {_fmt(d.cr_ci_high_pct)}]).")
+                 f"(95% paired user-cluster bootstrap CI [{_fmt(d.cr_ci_low_pct)}, {_fmt(d.cr_ci_high_pct)}]).")
     if model:
         text += (f"\n\nAdjusted odds ratio of completion (logistic regression, "
                  f"cluster-robust SE): **OR = {_fmt(model['odds_ratio'], 3)}**, "

@@ -27,7 +27,6 @@ from process_data import GROUPS, boot_stat_ci, _median
 ORDER = [GROUPS[1], GROUPS[0]]  # baseline first
 PALETTE = dict(zip(ORDER, sns.color_palette("colorblind")[:2]))
 MARKERS = {GROUPS[1]: "s", GROUPS[0]: "o"}
-LINESTYLES = {GROUPS[1]: "--", GROUPS[0]: "-"}
 
 
 def set_style():
@@ -50,8 +49,8 @@ MIN_VIEWS = 50  # scenario points with fewer views in a group are not drawn (CI 
 def fig1_completion_by_tab(summary, min_views=MIN_VIEWS):
     """Completion rate (%) per recommendation scenario with 95% bootstrap CI.
 
-    Scenarios with fewer than ``min_views`` views in a group are left out, and the
-    line is broken there instead of interpolating over missing data.
+    Scenarios with fewer than ``min_views`` views in a group are left out. Scenarios are
+    categories, so points are not joined by lines.
     """
     set_style()
     tabs = summary[summary["scope"] == "tab"]
@@ -67,7 +66,7 @@ def fig1_completion_by_tab(summary, min_views=MIN_VIEWS):
         yerr = np.vstack([d["completion_rate_pct"] - d["cr_ci_low_pct"],
                           d["cr_ci_high_pct"] - d["completion_rate_pct"]])
         ax.errorbar(np.array(all_tabs) + offsets[g], d["completion_rate_pct"], yerr=yerr,
-                    color=PALETTE[g], marker=MARKERS[g], linestyle=LINESTYLES[g],
+                    color=PALETTE[g], marker=MARKERS[g], linestyle="none",
                     capsize=3, linewidth=1.6, markersize=6, label=g)
     ax.set_xlabel(f"Recommendation scenario (tab ID, unitless)\n"
                   f"Points with fewer than {min_views} views in a group are omitted")
@@ -87,20 +86,29 @@ def _bxp_stats(values, rng, n_boot):
 
 
 def fig2_distribution_boxplot(sample, seed=42, n_boot=1000):
-    """Watch time and video duration (log scale) by exposure group."""
+    """Watch time (> 0) and video duration (log scale) by exposure group.
+
+    Zero watch times cannot be drawn on a log axis; they are left out of panel (a)
+    and their share per group is printed. ``seed`` and ``n_boot`` are kept for
+    backward compatibility (notches were removed: at this sample size they are
+    narrower than the median line).
+    """
     set_style()
     rng = np.random.default_rng(seed)
     fig, axes = plt.subplots(1, 2, figsize=(9, 4.8))
-    panels = [("watch_time_s", "Watch time (s, log scale)", "(a)"),
+    panels = [("watch_time_s", "Watch time > 0 (s, log scale)", "(a)"),
               ("duration_s", "Video duration (s, log scale)", "(b)")]
     for ax, (col, ylabel, tag) in zip(axes, panels):
         stats = []
         for g in ORDER:
             vals = sample.loc[sample["group"] == g, col].to_numpy(float)
+            if col == "watch_time_s":
+                print(f"{g}: zero watch time = {100 * (vals == 0).mean():.2f}% of plotted sample")
+                vals = vals[vals > 0]
             st = _bxp_stats(vals, rng, n_boot)
             st["label"] = g
             stats.append(st)
-        bp = ax.bxp(stats, showfliers=False, shownotches=True, patch_artist=True,
+        bp = ax.bxp(stats, showfliers=False, shownotches=False, patch_artist=True,
                     widths=0.5)
         for patch, g, hatch in zip(bp["boxes"], ORDER, ["//", ""]):
             patch.set_facecolor(PALETTE[g]); patch.set_alpha(0.75)
@@ -108,7 +116,6 @@ def fig2_distribution_boxplot(sample, seed=42, n_boot=1000):
         for g, m, med in zip(ORDER, ["s", "o"], bp["medians"]):
             med.set_color("black"); med.set_linewidth(1.8)
         ax.set_yscale("log")
-        ax.set_ylim(bottom=0.1)
         ax.set_xlabel("Exposure type")
         ax.set_ylabel(ylabel)
         ax.set_title(tag, loc="left", fontweight="bold")
