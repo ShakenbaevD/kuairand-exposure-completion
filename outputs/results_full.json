@@ -1,0 +1,51 @@
+{
+  "mode": "full",
+  "missing_share": {
+    "play_time_ms": 0.0,
+    "duration_ms": 0.0,
+    "tab": 0.0
+  },
+  "descriptive": {
+    "group_n": {
+      "0": 41718,
+      "1": 6129856
+    },
+    "delta_cr_pp": 15.268953705831834,
+    "delta_wt_s": 8.532506645278115
+  },
+  "smd_log_duration": -0.527299341100016,
+  "guardrails": {
+    "min_obs_per_group": true,
+    "missing_share": true,
+    "model_ok": true,
+    "robustness_sign": true
+  },
+  "main_model": {
+    "threshold": 0.9,
+    "beta": 1.795348433725993,
+    "se": 0.07488374137940881,
+    "odds_ratio": 6.021572475255892,
+    "or_ci95": [
+      5.199585950923431,
+      6.973504316881198
+    ],
+    "p_one_sided": 2.5265867416956376e-127,
+    "converged": true,
+    "separation": false
+  },
+  "robustness_model": {
+    "threshold": 1.0,
+    "beta": 1.7594895351032043,
+    "se": 0.07551238074144329,
+    "odds_ratio": 5.809471106305309,
+    "or_ci95": [
+      5.010260894358058,
+      6.736167087227192
+    ],
+    "p_one_sided": 2.181909358635416e-120,
+    "converged": true,
+    "separation": false
+  },
+  "reject_h0": true,
+  "runtime_s": 164.718
+}

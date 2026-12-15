@@ -224,10 +224,14 @@ __marimo__/
 data/raw/*
 !data/raw/.gitkeep
 
-# Run outputs and logs
+# Run outputs and logs (the full-data results and logs are tracked as evidence)
 outputs/*
 !outputs/.gitkeep
 *.log
+!outputs/results_full.json
+!outputs/robustness_full.json
+!outputs/run.log
+!outputs/robustness_full.log
 
 # Large data files, except the tiny samples
 *.csv
@@ -244,3 +248,7 @@ Thumbs.db
 .venv/
 venv/
 .venv*/
+
+# Local copy of the dataset archive (too large for git)
+KuaiRand-1K.tar.gz
+*.tar.gz

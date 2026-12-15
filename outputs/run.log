@@ -1,0 +1,32 @@
+14:42:59 | Config: configs/config.yaml | mode: full
+14:43:11 | Rows: 6700089 raw -> 6171574 after filters and complete-case removal
+14:43:11 | Descriptive results (exposure 1 = personalized, 0 = random):
+                n  completion_rate  mean_watch_time_s
+exposure                                             
+0           41718           0.0408             6.8476
+1         6129856           0.1935            15.3801
+14:43:11 | Delta completion rate: 15.27 pp | Delta watch time: 8.53 s
+14:43:11 | Standardized difference of mean log(duration_s): -0.527
+14:43:12 | Share of each tab within group:
+exposure      0      1
+tab                   
+0         0.000  0.191
+1         0.991  0.669
+2         0.002  0.033
+3         0.000  0.003
+4         0.000  0.078
+5         0.000  0.002
+6         0.000  0.019
+7         0.000  0.000
+8         0.000  0.002
+9         0.000  0.000
+10        0.000  0.000
+11        0.007  0.001
+12        0.000  0.001
+13        0.000  0.000
+14        0.000  0.000
+14:45:44 | Guardrails: {'min_obs_per_group': True, 'missing_share': True, 'model_ok': True, 'robustness_sign': True}
+14:45:44 | MAIN MODEL: OR = 6.022, 95% CI [5.200, 6.974], one-sided p = 0.0000
+14:45:44 | DECISION: reject H0
+14:45:44 | Runtime: 164.72 s
+14:45:44 | Saved: outputs\results_full.json
