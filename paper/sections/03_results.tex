@@ -1,0 +1,72 @@
+\section{Results and Discussion}\label{sec:results}
+
+\subsection{Setup}
+The baseline is random exposure and the proposed condition is personalized exposure, both observed in the same period and processed with the pipeline of Section~\ref{sec:method}. After cleaning, 41,718 random and 6,129,856 personalized views remain, each group covering all 1,000 users (Table~\ref{tab:results}, Fig.~\ref{fig:results}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_results}
+  \caption{(a) Completion rate per recommendation scenario with 95\% user-cluster bootstrap CI; points with fewer than 50 views are omitted, and 99.1\% of random views are in scenario~1. (b) Watch time of views with $W_i>0$ (zero play time: 18.8\% of personalized and 0.9\% of random views) and (c) video duration by exposure type, log scale; box = p25--p75, line = median, whiskers = 1.5\,IQR.}
+  \label{fig:results}
+\end{figure*}
+
+\begin{table}[t]
+  \caption{Baseline (random) vs.\ proposed (personalized) exposure}
+  \label{tab:results}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lcc@{}}
+    \toprule
+    Metric & Random & Personalized \\
+    \midrule
+    Views after cleaning, $n$ & 41,718 & 6,129,856 \\
+    Completion rate, \% & 4.08 [3.71, 4.46] & 19.35 [18.41, 20.32] \\
+    Watch time, s: mean$\pm$SD & $6.85\pm18.01$ & $15.38\pm35.26$ \\
+    Watch time, s: median & 2.10 (1.33--4.62) & 3.21 (1.08--13.27) \\
+    Watch time $p_{95}$, s & 27.53 [26.38, 28.72] & 73.81 [72.79, 77.09] \\
+    Watch time $p_{99}$, s & 89.64 [85.62, 93.30] & 173.50 [166.63, 178.56] \\
+    Removed raw rows, \% & 3.04 & 7.92 \\
+    \bottomrule
+  \end{tabular}\\[2pt]
+  \parbox{\columnwidth}{\scriptsize Square brackets: 95\% bootstrap CI (users resampled for completion; views resampled from a $\le$50,000-view sample for percentiles, approximate). Parentheses: p25--p75. Removed rows: share of raw rows with zero duration, before cleaning.}
+\end{table}
+
+\subsection{Comparison with the Baseline}
+\emph{RQ1.} Completion is more frequent under personalized exposure: 19.35\% versus 4.08\%, $\Delta\mathrm{CR}=15.27$ p.p. (paired 95\% CI 14.38--16.25; independent resampling gave 14.27--16.32). Personalized views have a higher median watch time (3.21 s versus 2.10~s) and heavier upper tails, but a lower first quartile, so they are more dispersed rather than uniformly longer (Fig.~\ref{fig:results}b). Within scenario~1 the completion rate is 23.20\% for personalized and 4.11\% for random views.
+
+\emph{RQ2.} After adjusting for duration, prior activity, and scenario, the odds of completion are about six times higher under personalized exposure: $\mathrm{OR}=6.02$ (95\% CI 5.20--6.97; one-sided lower bound 5.32; $z=23.98$, $p<0.001$). This is a ratio of odds, not of probabilities: the AME is 14.9 p.p. (95\% CI 14.0--15.7), with predicted completion of 19.3\% if all views were personalized and 4.5\% if all were random. All four guardrails hold (41,718 views in the smaller group, no missing values, convergence without separation, positive $\hat\beta_1$ at $\tau=1$), so $H_0$ is rejected. The E-value is 4.3 (4.0 for the lower limit): an unmeasured confounder would need risk ratios of about four with both exposure and completion to explain the association away.
+
+\subsection{Sensitivity Analyses}\label{sec:robust}
+Table~\ref{tab:robust} reports the adjusted OR under each alternative specification. \emph{Common support:} restricted to scenario~1, the adjusted OR is 6.05; the crude OR there is 7.04 because personalized views in scenario~1 are completed more often (23.2\%), and adjusting for duration and activity brings it to the pooled value. \emph{Duration:} deciles and a spline give 6.16 and 6.14. The association grows with video length (OR 5.00 for videos up to 15~s, 5.37 for 15--30~s, 5.96 for 30--60~s, 7.43 for 1--2~min, and 11.80 above 2~min; interaction $\chi^2_4=59.2$, $p<0.001$), and 91.4\% of personalized views lie within the 1st--99th percentile range of random-view durations. \emph{Within user:} user fixed effects give a larger OR of 7.95, so unobserved user traits do not explain the association. \emph{Video pools:} on the videos of the random pool in scenario~1 (7,744 personalized and 41,338 random views; median duration 71 versus 81~s) the OR is 6.26. With video fixed effects, which compare views of the same video (1,078 videos), it falls to 4.65, so part, but not most, of the association reflects which videos are shown; pre-period popularity and completion of each video as covariates give 6.06. \emph{Outcome:} the OR is 5.52--6.02 for thresholds from 50\% to 100\%, and 3.76 for the continuous watch ratio, whose mean is 31.9\% versus 12.5\%. \emph{Data quality:} removed rows have zero duration in every view of their video, so no rule can recover them; they come from 997 users, and 62.3\% of them are in scenario~1 (retained: 66.9\%). Zero play times are concentrated in scenarios where most logged views have no playback (0, 3, 8, 11, 12: 87--98\% zeros); in scenario~1 they are 1.2\% and 0.2\%, and excluding them gives OR 6.11. Replays ($W_i>D_i$) make up 16.5\% and 3.3\% of views. An hour-of-day control gives 6.04; the logs do not record feed positions.
+
+\begin{table}[t]
+  \caption{Sensitivity of the adjusted odds ratio (personalized vs.\ random)}
+  \label{tab:robust}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lrc@{}}
+    \toprule
+    Specification & Views & OR [95\% CI] \\
+    \midrule
+    Main model, $\tau=0.9$ (Eq.~\ref{eq:logit}) & 6.17\,M & 6.02 [5.20, 6.97] \\
+    Scenario 1 only & 4.14\,M & 6.05 [5.20, 7.03] \\
+    Duration deciles & 6.17\,M & 6.16 [5.33, 7.12] \\
+    Duration B-spline (df = 6) & 6.17\,M & 6.14 [5.30, 7.10] \\
+    User fixed effects & 6.17\,M & 7.95 [7.40, 8.54] \\
+    Same videos, scenario 1 & 49\,k & 6.26 [5.58, 7.01] \\
+    \quad + video fixed effects & 11\,k & 4.65 [3.98, 5.43] \\
+    Pre-period video covariates & 6.17\,M & 6.06 [5.27, 6.96] \\
+    Threshold $\tau=0.5$ & 6.17\,M & 5.52 [4.85, 6.27] \\
+    Threshold $\tau=0.7$ & 6.17\,M & 5.93 [5.16, 6.82] \\
+    Threshold $\tau=1.0$ & 6.17\,M & 5.81 [5.01, 6.74] \\
+    Watch ratio, fractional logit & 6.17\,M & 3.76 [3.44, 4.11] \\
+    Excluding $W_i=0$ & 5.02\,M & 6.11 [5.26, 7.09] \\
+    Hour-of-day control & 6.17\,M & 6.04 [5.20, 7.02] \\
+    \bottomrule
+  \end{tabular}\\[2pt]
+  \parbox{\columnwidth}{\scriptsize All models: standard errors clustered by user. Fixed effects absorb $\log(1{+}A_i)$ (user) or $\log D_i$ (video).}
+\end{table}
+
+\subsection{Discussion}
+Personalized exposure is strongly associated with completion in every specification we tried (OR 4.65--7.95 for binary outcomes). The duration-adjusted comparison is more informative than raw watch time~\cite{quan_alleviating_2023,zhao_counteracting_2024} because random videos are longer (median 80.9~s versus 34.8~s), while the completion gap holds at every threshold and grows with length. Random exposure removes the recommender's selection~\cite{schnabel_recommendations_2016,gao_kuairand_2022}, which makes it the natural baseline; the estimate is still an association, since the platform assigned the exposure.

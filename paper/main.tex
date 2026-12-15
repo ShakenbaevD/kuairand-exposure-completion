@@ -1,0 +1,53 @@
+\documentclass[conference]{IEEEtran}
+
+% ---------- Packages ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{balance}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{cite}
+\usepackage[colorlinks=true,allcolors=black]{hyperref}
+% Review copy with line numbers: pdflatex "\def\REVIEW{1}\input{main}"
+\ifdefined\REVIEW
+  \usepackage[switch]{lineno}
+  \linenumbers
+\fi
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Personalized vs.\ Random Video Exposure and Completion Rate: An Observational Study on KuaiRand-1K}
+
+\author{
+\IEEEauthorblockN{Azamat Zhumanov}
+\IEEEauthorblockA{Narxoz University\\Almaty, Kazakhstan}
+\and
+\IEEEauthorblockN{Diyar Shakenbayev}
+\IEEEauthorblockA{Narxoz University\\Almaty, Kazakhstan}
+}
+
+\maketitle
+
+\begin{abstract}
+Short-video recommenders are often judged by watch time, which depends strongly on video duration and on how videos are exposed. We study whether personalized exposure is associated with a higher probability that a video is watched to completion than random exposure. Using the public KuaiRand-1K logs (1,000 users, 22 April--8 May 2022), we compare 6,129,856 personalized views with 41,718 randomly exposed views. A view is completed if $\ge$90\% of the video was played. Completion rates are 19.35\% versus 4.08\%; a logistic regression with controls for duration, prior activity, and scenario and user-clustered standard errors gives an adjusted odds ratio of 6.02 (95\% CI 5.20--6.97), and an average marginal effect of 14.9 percentage points (95\% CI 14.0--15.7). The association remains large in thirteen sensitivity analyses (OR 4.65--7.95), including the scenario where both exposures occur (OR 6.05), user fixed effects (7.95), video fixed effects on the same videos (4.65), flexible duration terms, and completion thresholds from 50\% to 100\%; it grows with video length. An unmeasured confounder would need risk ratios of about 4.3 with both exposure and completion to explain it away. The result is an adjusted association, not a causal effect, and completion reflects engagement rather than user benefit.
+\end{abstract}
+
+\begin{IEEEkeywords}
+video recommendation, random exposure, completion rate, logistic regression, bootstrap, KuaiRand
+\end{IEEEkeywords}
+
+\input{sections/01_introduction}
+\input{sections/02_methodology}
+\input{sections/03_results}
+\input{sections/04_conclusion}
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

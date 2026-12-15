@@ -1,0 +1,152 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\newcommand{\PH}[1]{\textcolor{red}{[#1]}}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\newcommand{\rc}[2]{\par\medskip\textbf{#1}\quad\emph{#2}\par}
+\newcommand{\resp}{\textbf{Response.}~}
+\newcommand{\chg}{\par\textbf{Change.}~}
+
+\title{\vspace{-1.5cm}Response to Reviewers\\[2pt]\large Paper P759: ``Personalized vs.\ Random Video Exposure and Completion Rate: An Observational Study on KuaiRand-1K''}
+\author{Azamat Zhumanov, Diyar Shakenbayev}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+We thank both reviewers for careful and constructive reports. Both asked how much the adjusted estimate depends on modelling choices. We answered this with new analyses on the existing data, all produced by one new script (\texttt{src/robustness.py}) and reported in a new sensitivity table (Table~III) on page~4. The main result is unchanged: the adjusted odds ratio is 6.02 (95\% CI 5.20--6.97), and every sensitivity analysis gives a clearly positive association.
+
+Locations refer to the revised paper (\texttt{paper\_final.pdf}); a copy with line numbers (\texttt{paper\_review.pdf}) is included. The paper stays within four pages.
+
+\paragraph{Summary of the main changes.}
+\begin{itemize}
+  \item Paired user-cluster bootstrap for $\Delta$CR: 15.27 p.p. [14.38, 16.25] (was [14.27, 16.32] with independent groups).
+  \item Scenario~1 (common support) analysis: adjusted OR 6.05 [5.20, 7.03]; views and users per scenario in the repository.
+  \item Video pool: same videos 6.26 [5.58, 7.01]; video fixed effects 4.65 [3.98, 5.43]; pre-period video covariates 6.06 [5.27, 6.96].
+  \item Duration: deciles (6.16), B-spline (6.14), exposure$\times$duration-band interaction (OR 5.0 to 11.8), overlap (91.4\%).
+  \item User fixed effects: OR 7.95 [7.40, 8.54].
+  \item Probability scale and unmeasured confounding: AME 14.9 p.p. [14.0, 15.7]; E-value 4.3 (lower limit 4.0).
+  \item Outcome definition: OR for $\tau\in\{0.5,0.7,0.9,1.0\}$ = 5.52, 5.93, 6.02, 5.81, and 3.76 for the continuous watch ratio.
+  \item Removed rows explained: all have zero duration, for every view of 333,857 videos; they cannot be recovered.
+  \item Reproducibility: repository link, evidence that the decision rule was committed before results, all package versions, one-command run (\texttt{python run\_all.py}).
+\end{itemize}
+
+%==========================================================
+\section*{Reviewer 1 (recommendation: Major Revision)}
+
+\rc{R1.M1 Dependence between exposure groups in the bootstrap.}{Apply a paired user-cluster bootstrap and compare with the original interval.}
+\resp Agreed. Users are now resampled with replacement and keep the views of both groups. The new interval is [14.38, 16.25] (was [14.27, 16.32]); it is narrower because the positive within-user correlation of the two rates is now taken into account (bootstrap SE 0.48 versus 0.54 under independent resampling).
+\chg \S II-C (paragraph 1); \S III-B, RQ1; Table~I. Code: \texttt{paired\_diff\_boot} in \texttt{src/process\_data.py}.
+
+\rc{R1.M2 Limited overlap across scenarios.}{Fit the model on scenario 1 only; report views and users per group in each scenario.}
+\resp Done. On scenario~1 (4,102,692 personalized and 41,338 random views; 991 and 988 users) the adjusted OR is 6.05 [5.20, 7.03], almost identical to the pooled 6.02. Random views occur in only four scenarios (1: 41,338; 11: 296; 2: 70; 14: 14). The full table of views, users, and completion per scenario and group is in \texttt{data/processed/scenario\_overlap.csv}; there was no room for it in four pages.
+\chg \S II-D (sensitivity (i)); \S III-C; Table~III; \S IV-A; Fig.~2 caption.
+
+\rc{R1.M3 Differences between video candidate pools.}{Restrict to videos under both exposures, or add video characteristics.}
+\resp We did both. Random views use 7,161 distinct videos; 2,832 of them were also shown in the personalized feed (10,155 personalized views, 7,744 of them in scenario~1).
+\begin{itemize}
+  \item \emph{Same videos, scenario 1} (7,744 personalized and 41,338 random views; 989 users): completion 19.8\% versus 4.1\%, adjusted OR 6.26 [5.58, 7.01]. The median durations are now similar (71~s versus 81~s).
+  \item \emph{Video fixed effects} on the same videos, which compare views of the same video under both exposures (1,078 videos with both exposures and some variation in completion; 5,081 and 6,358 views): OR 4.65 [3.98, 5.43].
+  \item \emph{Pre-period video covariates} on the full sample (popularity and smoothed completion rate of each video during 8--21 April, plus an indicator for videos not seen then): OR 6.06 [5.27, 6.96].
+\end{itemize}
+The within-video estimate is about a quarter smaller than the pooled one, so part of the association reflects which videos the two exposures show, but most of it remains. We say this explicitly in \S III-C and \S IV-A instead of leaving the pool difference as future work.
+\chg \S II-D (iv); \S III-C; Table~III; \S IV-A.
+
+\rc{R1.M4 Unequal invalid-row rates.}{Report exclusions by reason; compare excluded and retained rows; test other cleaning rules.}
+\resp All 527,205 removed personalized rows and all 1,310 removed random rows have \texttt{duration\_ms} $=0$; no value is missing and no play time is negative. They belong to 333,857 videos whose duration is zero in every view of the period, so no video has a valid duration that could be imputed, and dropping all views of affected videos removes exactly the same rows; both alternative cleaning rules therefore leave the estimate unchanged. The removed rows come from 997 of 1,000 users, and their share in scenario~1 (62.3\%) is close to that of retained personalized rows (66.9\%); their median play time is lower (1.7~s versus 3.2~s). The difference in removal rates thus reflects missing video metadata, mostly in the larger personalized catalog, not user selection. We state that completion cannot be measured for these views as a limitation.
+\chg \S II-A; \S III-C (data quality); Table~II note; \S IV-A. Output: \texttt{outputs/robustness\_full.json}, key \texttt{invalid}.
+
+\rc{R1.M5 Robustness analysis reports only the sign.}{Report rates, OR, CI and p-value at the 100\% threshold.}
+\resp At $\tau=1$ the completion rates are 16.47\% and 3.26\%, and OR $=5.81$ [5.01, 6.74], $z=23.3$, $p<0.001$. Table~III now also reports $\tau=0.5$ and $0.7$ and a continuous watch-ratio outcome (see R2.M9).
+\chg Table~III; \S III-C (outcome).
+
+\rc{R1.m1 Zero watch time on a log axis.}{}
+\resp Fig.~2b now shows views with $W_i>0$ only, and the caption gives the share of zero play times (18.8\% personalized, 0.9\% random). They are concentrated in scenarios where most logged views have no playback; in scenario~1 they are 1.2\% and 0.2\%. Excluding them gives OR 6.11 [5.26, 7.09].
+\chg Fig.~2 and caption; \S III-C; Table~III.
+
+\rc{R1.m2 Interpretation of odds ratios.}{}
+\resp We now say explicitly that the \emph{odds} are about six times higher and add the probability scale: AME 14.9 p.p.; predicted completion 19.3\% if all views were personalized and 4.5\% if all were random.
+\chg \S III-B, RQ2; abstract.
+
+\rc{R1.m3 Reproducibility reference.}{}
+\resp The footnote with the repository link (tag \texttt{v2.0-final}) is in \S II-D. The README lists setup, data download, the single command \texttt{python run\_all.py}, and which script and output file produce each table and figure. Raw output logs and result files are committed in \texttt{outputs/}.
+\chg \S II-D footnote; repository.
+
+\rc{R1.m4 Uncertainty in watch-time percentiles.}{}
+\resp Table~II now has a note saying that these intervals come from view-level resampling of a sample of at most 50,000 views and are approximate; this is also stated in \S II-C and \S IV-A.
+\chg Table~II note; \S II-C; \S IV-A.
+
+%==========================================================
+\section*{Reviewer 2 (recommendation: Minor Revision)}
+
+\rc{R2.M1 State the gap precisely against [8] and the debiasing literature.}{}
+\resp We agree that the earlier wording overstated novelty. The gap paragraph now says what [8] does (describes the random-insertion mechanism and interaction counts) and does not do (compare feedback between the two exposures), notes that debiasing work uses random exposure as an unbiased reference rather than as an object of comparison, and narrows our contribution to an adjusted, user-clustered effect size with a pre-committed decision rule and sensitivity analyses.
+\chg \S I, ``Gap''; contributions.
+
+\rc{R2.M2 The pooled model extrapolates beyond common support.}{}
+\resp See R1.M2. The scenario-1 estimate (6.05) is close to the pooled one, so the extrapolation does not drive the result. We kept the pooled model as primary because it was the pre-committed analysis, and we report the scenario-1 model directly under it in Table~III and in the abstract. The crude OR of 7.04 in scenario~1 falls to 6.05 after adjustment for duration and activity.
+\chg Table~III; \S III-C; abstract; \S IV-A.
+
+\rc{R2.M3 Reduce the video-pool difference with the available data.}{}
+\resp See R1.M3 and Question~4 below.
+
+\rc{R2.M4 Functional form of duration.}{(a) spline or deciles; (b) exposure$\times$duration; (c) overlap.}
+\resp (a) Deciles: OR 6.16 [5.33, 7.12]; B-spline (df~6): 6.14 [5.30, 7.10]. (b) The association grows with video length: OR 5.00 ($\le$15~s), 5.37 (15--30~s), 5.96 (30--60~s), 7.43 (1--2~min), 11.80 ($>$2~min); Wald $\chi^2_4=59.2$, $p<0.001$. The association is positive in every band. (c) 91.4\% of personalized views lie within the 1st--99th percentile range of random-view durations (7.5--513~s); the binned distributions are in \texttt{data/processed/duration\_overlap.csv}.
+\chg \S II-D (ii); \S III-C; Table~III; \S IV-A (construct validity).
+
+\rc{R2.M5 Use the within-user design.}{User fixed effects; paired bootstrap.}
+\resp A logit with user fixed effects, which compares each user with themselves (user-clustered errors), gives OR 7.95 [7.40, 8.54], larger than the pooled estimate, so unobserved user traits do not explain the association. The bootstrap is now paired (R1.M1).
+\chg \S II-C; \S II-D (iii); \S III-C; Table~III.
+
+\rc{R2.M6 Probability scale, E-value, and more useful guardrails.}{}
+\resp The AME is 14.9 p.p. [14.0, 15.7] (delta method with the user-clustered covariance; on scenario~1, 17.9 p.p.). The E-value is 4.3 (4.0 for the lower limit), using $\mathrm{RR}\approx\sqrt{\mathrm{OR}}$ for a common outcome; both are reported in \S III-B and the abstract. We agree that G1 and G2 carry little information at this sample size. We did not add new guardrails to the decision rule after seeing the data, because that would weaken the pre-committed rule; instead we report covariate overlap (91.4\%) and the exclusion analysis (R1.M4) as diagnostics, and we will include such guardrails in the protocol of future studies.
+\chg \S II-B; \S II-D; \S III-B; abstract.
+
+\rc{R2.M7 Row exclusion differs between the groups.}{}
+\resp See R1.M4. The text no longer says that the exclusion is ``separate from the guardrails''; it explains where the rows come from.
+\chg \S II-A; \S III-C; Table~II note.
+
+\rc{R2.M8 Support the reproducibility claims.}{}
+\resp (1) The footnote with the repository link is restored (\S II-D). (2) The model, decision rule, and guardrails G1--G4 were committed on 12 October 2026 (\texttt{aca07f1} configuration with thresholds and guardrails, \texttt{b2000f0} analysis script), and the first full-data results were committed on 5 November 2026 (\texttt{3560dea}); we cite these commits in the paper and use ``committed before the results'' rather than ``preregistered''. (3) Table~I lists G1--G4 and the versions of all packages used for the model, bootstrap, and plots; all are pinned in \texttt{requirements.txt}. The post-review sensitivity analyses are labelled exploratory.
+\chg \S I contributions; \S II-D; Table~I.
+
+\rc{R2.M9 Report magnitudes across outcome definitions.}{}
+\resp Table~III reports OR for $\tau=0.5$ (5.52), $0.7$ (5.93), $0.9$ (6.02) and $1.0$ (5.81), and for the capped watch ratio $\min(W/D,1)$ in a fractional logit (3.76 [3.44, 4.11]; mean ratio 31.9\% versus 12.5\%). The Discussion's claim about duration-adjusted completion now rests on all thresholds and on the duration bands.
+\chg Table~III; \S III-C; \S III-D.
+
+\subsection*{Minor comments}
+\begin{enumerate}
+  \item \textbf{Missing footnote.} Restored (\S II-D).
+  \item \textbf{Table I incomplete.} G3 and G4 added.
+  \item \textbf{One-sided test, two-sided interval.} We now report the one-sided 95\% lower bound (5.32) next to the two-sided interval, which is labelled descriptive (\S II-B, \S III-B).
+  \item \textbf{Extreme p-values.} Replaced by $z=23.98$, $p<0.001$.
+  \item \textbf{Table II notation.} A table note explains brackets, parentheses, and that removed rows are shares of raw rows.
+  \item \textbf{Zero watch times on log axes.} See R1.m1.
+  \item \textbf{Notches not visible.} At these sample sizes the notches are narrower than the median line, so we removed them and the claim from the caption.
+  \item \textbf{Scenario panel.} The Fig.~2 caption now states that 99.1\% of random views are in scenario~1.
+  \item \textbf{Number formatting.} Commas are used throughout (``1,000'', ``41,718'', ``6,129,856'').
+  \item \textbf{Prior activity.} Defined as the number of the user's views in the standard feed during 8--21 April; that log contains only \texttt{is\_rand}\,=\,0 rows (\S II-A).
+  \item \textbf{Reference scenario.} Scenario~0 is stated as the reference level (\S II-B).
+  \item \textbf{Terminology.} ``Experiment'' and ``experimental envelope'' are replaced by ``study'' and ``analysis'' throughout, including the title of Table~I.
+  \item \textbf{Citation order.} \texttt{\textbackslash usepackage\{cite\}} added; citations are sorted.
+  \item \textbf{Unused space on p.~4.} Used for Table~III.
+  \item \textbf{Line numbers.} The review copy \texttt{paper\_review.pdf} has line numbers; the camera-ready version does not.
+\end{enumerate}
+
+\subsection*{Questions for the authors}
+\begin{enumerate}
+  \item \textbf{Position of random videos.} According to [8], at each recommended list the platform decides with a fixed (undisclosed) probability whether to replace one item with a uniformly sampled random video. KuaiRand-1K does not record the position in the feed, so it cannot be used as a control. We added an hour-of-day control instead (OR 6.04) and list position as future work.
+  \item \textbf{Source of the 7.92\% invalid personalized rows.} Zero video duration in the logs, for every view of 333,857 videos (R1.M4); this points to missing video metadata, not logging errors in play time.
+  \item \textbf{Evidence for the pre-committed decision rule.} Commits \texttt{aca07f1} and \texttt{b2000f0} (12 October 2026), before the first full-data results in \texttt{3560dea} (5 November 2026); see R2.M8.
+  \item \textbf{Personalized views of random-pool videos.} 10,155 personalized views (7,744 in scenario~1) involve 2,832 of the 7,161 videos used in random views. This was enough for the same-video and video fixed-effect analyses (R1.M3).
+  \item \textbf{Replays.} Views with $W_i>D_i$ count as completed at every threshold. They make up 16.5\% of personalized and 3.3\% of random views, which is why completion at $\tau=1$ (16.47\% and 3.26\%) is close to the replay share.
+\end{enumerate}
+
+\end{document}

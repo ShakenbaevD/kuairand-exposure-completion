@@ -1,0 +1,88 @@
+\section{Methodology}\label{sec:method}
+
+\subsection{Data and Exposure Groups}
+We use the public KuaiRand-1K logs~\cite{gao_kuairand_2022}. Two groups of views are taken from the same period, 22 April--8 May 2022: \emph{personalized} views, shown by the standard recommender (\texttt{is\_rand}\,=\,0), and \emph{random} views, in which the platform replaced the recommended item with a randomly chosen video (\texttt{is\_rand}\,=\,1). Using one observation period for both groups reduces potential temporal confounding. Prior user activity is the number of the user's views in the standard feed in the preceding two weeks (8--21 April 2022; this log contains only \texttt{is\_rand}\,=\,0 rows), so it does not depend on the views being compared. Every removed row had a duration of zero; no value was missing and no play time was negative. These rows belong to 333,857 videos whose duration is zero in every view of the observation period, so completion cannot be computed for them (Section~\ref{sec:robust}).
+
+\subsection{Problem Formulation}
+A \emph{view} $i$ is one video shown to one user $u_i$ in recommendation scenario $t_i\in\{0,\dots,14\}$ (the \texttt{tab} field; scenario~0 is the reference level in Eq.~\eqref{eq:logit}). Let $D_i>0$ be the video duration and $W_i\ge 0$ the play time, both in seconds. Let $E_i\in\{0,1\}$ denote the exposure ($E_i=1$ personalized, $E_i=0$ random, the reference level) and $A_i\ge 0$ the number of the user's interactions in the activity period. The primary outcome is the completion indicator of Eq.~\eqref{eq:completion},
+\begin{equation}\label{eq:completion}
+  y_i=\mathbf{1}\!\left[W_i\ge \tau D_i\right],\qquad \tau=0.9,
+\end{equation}
+where other values of $\tau$ are used as sensitivity checks; replays ($W_i>D_i$) count as completed. The group completion rate and the difference between groups follow Eq.~\eqref{eq:cr},
+\begin{equation}\label{eq:cr}
+  \mathrm{CR}_g=\frac{100}{|\mathcal{I}_g|}\sum_{i\in\mathcal{I}_g}y_i,\qquad
+  \Delta\mathrm{CR}=\mathrm{CR}_{\mathrm{pers}}-\mathrm{CR}_{\mathrm{rand}},
+\end{equation}
+with $\mathcal{I}_g$ the set of views of group $g$, expressed in percent and percentage points (p.p.). Because duration and activity are strongly skewed, they enter the logistic regression of Eq.~\eqref{eq:logit} on the log scale:
+\begin{equation}\label{eq:logit}
+  \begin{split}
+    \operatorname{logit}P(y_i=1)={}&\beta_0+\beta_1E_i+\beta_2\log D_i\\
+    &+\beta_3\log(1+A_i)+\sum_{t=1}^{14}\gamma_t\,\mathbf{1}[t_i=t].
+  \end{split}
+\end{equation}
+The coefficients are estimated by minimizing the binary cross-entropy of Eq.~\eqref{eq:loss} (the negative log-likelihood), where $\mathbf{x}_i$ is the covariate vector of Eq.~\eqref{eq:logit} and $\sigma(z)=1/(1+e^{-z})$:
+\begin{equation}\label{eq:loss}
+  \begin{split}
+    L(\boldsymbol\beta)=-\frac{1}{N}\sum_{i=1}^{N}\Big[&y_i\log\sigma(\mathbf{x}_i^{\top}\boldsymbol\beta)\\
+    &+(1-y_i)\log\big(1-\sigma(\mathbf{x}_i^{\top}\boldsymbol\beta)\big)\Big].
+  \end{split}
+\end{equation}
+The primary metric is the adjusted odds ratio of completion under personalized versus random exposure, defined in Eq.~\eqref{eq:or},
+\begin{equation}\label{eq:or}
+  \mathrm{OR}=e^{\hat\beta_1},
+\end{equation}
+and the hypotheses are $H_0:\mathrm{OR}\le 1$ against $H_1:\mathrm{OR}>1$, tested with the one-sided $z$-test of $\hat\beta_1$; we report the one-sided 95\% lower bound of OR with it, and two-sided 95\% intervals for description. $H_0$ is rejected only if $p<0.05$ \emph{and} all guardrails below are satisfied. Because OR is hard to read when the baseline rate is low, we also report the average marginal effect $\mathrm{AME}=\frac{1}{N}\sum_i[\hat p_i(E{=}1)-\hat p_i(E{=}0)]$ in p.p., with a delta-method interval from the clustered covariance.
+
+\subsection{Estimation and Uncertainty}
+Views of one user are correlated, so the standard errors of Eq.~\eqref{eq:logit} are clustered by user~\cite{cameron_practitioners_2015}. The model is fitted with \texttt{statsmodels}~\cite{seabold_statsmodels_2010}; fixed-effect models use an equivalent Newton solver that reproduces \texttt{statsmodels} on test data. Descriptive metrics have 95\% percentile-bootstrap intervals~\cite{efron_bootstrap_1979} with $B=1000$ replicates and a fixed seed. Whole users are resampled for $\mathrm{CR}_g$, and for $\Delta\mathrm{CR}$ each resampled user keeps the views of both groups (paired user-cluster bootstrap), because all 1,000 users appear in both groups. Watch-time percentiles are resampled by view from a seeded sample of at most 50,000 views per group, so their intervals are approximate.
+
+\subsection{Pipeline, Guardrails, and Sensitivity Analyses}\label{sec:guardrails}
+Fig.~\ref{fig:pipeline} summarizes the pipeline, and Table~\ref{tab:params} lists the fixed parameters, which are sufficient to repeat the study with the code in the public repository.\footnote{\href{https://github.com/ShakenbaevD/kuairand-exposure-completion}{github.com/ShakenbaevD/kuairand-exposure-completion}; tag \texttt{v2.0-final}.} Four guardrails decide whether the result is considered reliable: (G1) at least 1,000 views per group after cleaning; (G2) at most 1\% missing values in each model variable; (G3) convergence without perfect separation; and (G4) an unchanged sign of $\hat\beta_1$ when $\tau=1$. The model, the decision rule, and G1--G4 were committed on 12 October 2026 (commits \texttt{aca07f1}, \texttt{b2000f0}), before the first full-data results were committed on 5 November 2026 (\texttt{3560dea}).
+
+Sensitivity analyses, added after peer review and therefore exploratory, refit Eq.~\eqref{eq:logit} (i)~on scenario~1, where 99.1\% of random views occur; (ii)~with duration deciles, a B-spline, and an exposure$\times$duration-band interaction; (iii)~with user fixed effects, which compare each user with themselves; (iv)~on the videos of the random pool only, also with video fixed effects, and with pre-period video popularity and completion as covariates; (v)~with $\tau\in\{0.5,0.7,1.0\}$ and with the capped watch ratio $\min(W_i/D_i,1)$ in a fractional logit~\cite{papke_fractional_1996}; and (vi)~without zero play times and with an hour-of-day control. The E-value~\cite{vanderweele_evalue_2017} is the smallest risk ratio an unmeasured confounder would need with both exposure and completion to explain the estimate away; as completion is common, $\mathrm{RR}\approx\sqrt{\mathrm{OR}}$.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+      font=\scriptsize,
+      box/.style={draw, rounded corners=1.5pt, align=center, minimum height=0.8cm, text width=1.72cm, inner sep=1.5pt},
+      arr/.style={-{Stealth[length=3.5pt]}, thick}]
+    \node[box] (raw) {Raw logs: activity, pers., random};
+    \node[box, right=0.22cm of raw] (clean) {Cleaning, $y_i$ (Eq.~\ref{eq:completion})};
+    \node[box, right=0.22cm of clean] (feat) {$\log D_i$, $\log(1{+}A_i)$, tab};
+    \node[box, right=0.22cm of feat] (fit) {Logit, user-clustered SE};
+    \node[box, below=0.35cm of clean] (boot) {Paired user bootstrap};
+    \node[box, below=0.35cm of fit] (guard) {G1--G4, sensitivity};
+    \node[box, below=0.35cm of feat] (out) {OR, AME, $\Delta$CR, tables, figures};
+    \draw[arr] (raw)--(clean); \draw[arr] (clean)--(feat); \draw[arr] (feat)--(fit);
+    \draw[arr] (clean)--(boot); \draw[arr] (fit)--(guard);
+    \draw[arr] (boot)--(out); \draw[arr] (guard)--(out);
+  \end{tikzpicture}
+  \caption{Analysis pipeline from the raw KuaiRand-1K logs to the reported metrics.}
+  \label{fig:pipeline}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Fixed parameters of the study}
+  \label{tab:params}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Parameter & Value \\
+    \midrule
+    Completion threshold $\tau$ & 0.9 (robustness: 1.0) \\
+    Reference group & random exposure \\
+    Covariates & $\log D$, $\log(1{+}A)$, tab \\
+    Standard errors & clustered by user \\
+    Significance level & 0.05, one-sided \\
+    Bootstrap & $B=1000$, seed 42; $\Delta$CR paired by user \\
+    Quantile sample & $\le$50,000 views/group \\
+    Guardrails & G1: $\ge$1,000 views/group; G2: $\le$1\% miss- \\
+     & ing; G3: converged; G4: sign at $\tau=1$ \\
+    Software & Python 3.13.9, statsmodels 0.15.0, pandas \\
+     & 3.0.6, NumPy 2.5.4, SciPy 1.18.1, Matplotlib \\
+     & 3.11.2, seaborn 0.13.2 (all pinned) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
