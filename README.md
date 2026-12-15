@@ -3,6 +3,10 @@
 **Authors:** Azamat Zhumanov, Diyar Shakenbayev
 **Repository:** https://github.com/ShakenbaevD/kuairand-exposure-completion
 
+**Final paper:** [`paper/paper_final.pdf`](paper/paper_final.pdf) (4-page IEEE) ·
+**Response to reviewers:** [`paper/response_letter.pdf`](paper/response_letter.pdf) ·
+**Reproduce everything:** `python run_all.py`
+
 ## Research Question
 
 Does personalized (algorithmic) video exposure increase the probability that a user watches a video to completion, compared with randomly exposed videos, after adjusting for video duration, prior user activity, and platform tab?
@@ -46,24 +50,28 @@ where `exposure = 1 - is_rand` (1 = personalized, baseline = random).
 
 ```
 .
+├── run_all.py               # ONE command: all numbers, tables and figures of the paper
 ├── configs/
-│   ├── config.yaml          # full experiment (KuaiRand-1K in data/raw/)
+│   ├── config.yaml          # full study (KuaiRand-1K in data/raw/)
 │   └── config_sample.yaml   # smoke test on data/sample/
 ├── data/
-│   ├── raw/                 # KuaiRand-1K files (NOT tracked by git)
+│   ├── raw/                 # KuaiRand-1K logs (NOT tracked by git)
 │   ├── sample/              # tiny synthetic sample (tracked)
-│   └── processed/           # metrics_summary.csv, data_quality.csv, watch_time_sample.csv
+│   └── processed/           # small result tables (tracked), see "Outputs" below
 ├── docs/
 │   ├── methodology_card.md
 │   └── domain_model.md      # formal model, loss, metrics, notation (LaTeX)
 ├── notebooks/
-│   └── 01_data_analysis.ipynb
-├── outputs/                 # logs and results_*.json (NOT tracked by git)
-├── reports/figures/         # fig1_latency_vs_load, fig2_distribution_boxplot (.pdf + .png)
+│   └── 01_data_analysis.ipynb   # Task 3 notebook (executed)
+├── outputs/                 # results_full.json, robustness_full.json and their logs (tracked)
+├── paper/                   # LaTeX source, figures, paper_final.pdf, paper_review.pdf, response_letter.pdf
+├── reports/figures/         # README figures (.pdf + .png, 300 DPI)
 ├── src/
-│   ├── main.py              # logistic regression, guardrails (Task 2)
-│   ├── process_data.py      # cleaning, aggregation, bootstrap CI (Task 3)
-│   └── visualize.py         # publication-ready figures (Task 3)
+│   ├── main.py              # main logistic regression + guardrails G1-G4
+│   ├── process_data.py      # cleaning, Table II, bootstrap CIs (paired for the difference)
+│   ├── robustness.py        # peer-review sensitivity analyses: Table III, AME, E-value
+│   ├── visualize.py         # README figures
+│   └── make_paper_figs.py   # Fig. 2 of the paper
 ├── Dockerfile
 ├── requirements.txt         # exact version pins
 ├── requirements-notebook.txt
@@ -91,7 +99,8 @@ Results are written to `outputs/` (`results_*.json` and a log file).
 
 ### Docker alternative
 
-> Note: the Dockerfile has not been build-tested yet; the pip-based Quickstart above is the verified path.
+> The image was build-tested on 15 Dec 2026 (Docker on Linux): it installs `requirements.txt` and runs the
+> sample smoke test. The full study needs the raw logs, so it is run with `python run_all.py` (see below).
 
 ```bash
 docker build -t kuairand-exposure .
@@ -101,14 +110,32 @@ docker run --rm -v "$(pwd)/outputs:/app/outputs" kuairand-exposure
 ## Running on the Full Dataset
 
 1. Download KuaiRand-1K from the official dataset site (https://kuairand.com) and unpack it.
-2. Copy the three log files (`log_standard_4_08_to_4_21_1k.csv`, `log_standard_4_22_to_5_08_1k.csv`, `log_random_4_22_to_5_08_1k.csv`) into `data/raw/`.
-3. Run:
+2. Copy the three log files (`log_standard_4_08_to_4_21_1k.csv`, `log_standard_4_22_to_5_08_1k.csv`,
+   `log_random_4_22_to_5_08_1k.csv`) into `data/raw/`.
+3. Run everything with one command (about 10-15 minutes and 8+ GB of free RAM on a laptop):
 
 ```bash
-python src/main.py --config configs/config.yaml
+pip install -r requirements.txt
+python run_all.py
 ```
 
-Raw data is excluded from git by `.gitignore`.
+`python run_all.py --figures-only` rebuilds all figures from the tracked `data/processed/` files without the raw data.
+
+### Outputs: which file produces which result
+
+| Paper item | Produced by | File |
+|---|---|---|
+| Main OR, guardrails G1-G4 (§III-B) | `src/main.py` | `outputs/results_full.json`, `outputs/run.log` |
+| Table II, ΔCR with paired bootstrap CI | `src/process_data.py` | `data/processed/metrics_summary.csv`, `data_quality.csv` |
+| Table III, AME, E-value, duration bands, removed rows, zero play time | `src/robustness.py` | `outputs/robustness_full.json`, `data/processed/robustness_table.csv` |
+| Views/users per scenario (R1.M2) | `src/robustness.py` | `data/processed/scenario_overlap.csv` |
+| Duration overlap (R2.M4c) | `src/robustness.py` | `data/processed/duration_overlap.csv` |
+| Zero play time by scenario | `src/robustness.py` | `data/processed/zero_play_by_scenario.csv` |
+| Fig. 2 of the paper | `src/make_paper_figs.py` | `paper/figures/fig_results.pdf` |
+| README figures | `src/visualize.py` | `reports/figures/*.pdf`, `*.png` |
+
+Raw data is excluded from git by `.gitignore`. There are no model weights: the "model" is a logistic regression whose
+coefficients and covariance are in the JSON outputs above.
 
 ## Results & Discussion
 
@@ -128,23 +155,47 @@ users resampled for completion rate). The table is generated by `python src/proc
 | Watch time p99, s [95% CI] | 89.64 [85.62, 93.30] | 173.50 [166.63, 178.56] |
 | Guardrail: invalid/missing rows, % | 3.04 | 7.92 |
 
-Difference in completion rate (Personalized − Random): **15.27 p.p.** (95% bootstrap CI [14.27, 16.32]).
+Difference in completion rate (Personalized − Random): **15.27 p.p.** (95% paired user-cluster bootstrap CI [14.38, 16.25]).
 
 Adjusted odds ratio of completion (logistic regression, cluster-robust SE): **OR = 6.022**, 95% CI [5.200, 6.974], one-sided p = 2.527e-127.
 <!-- RESULTS_TABLE_END -->
 
+### Sensitivity analyses (peer review, Table III of the paper)
+
+All models: logistic regression with standard errors clustered by user (`outputs/robustness_full.json`).
+
+| Specification | Views | OR [95% CI] |
+|---|---|---|
+| Main model, τ = 0.9 | 6,171,574 | 6.02 [5.20, 6.97] |
+| Scenario 1 only (common support) | 4,144,030 | 6.05 [5.20, 7.03] |
+| Duration deciles | 6,171,574 | 6.16 [5.33, 7.12] |
+| Duration B-spline (df = 6) | 6,171,574 | 6.14 [5.30, 7.10] |
+| User fixed effects | 6,171,574 | 7.95 [7.40, 8.54] |
+| Same videos (random pool), scenario 1 | 49,082 | 6.26 [5.58, 7.01] |
+| + video fixed effects | 11,439 | 4.65 [3.98, 5.43] |
+| Pre-period video covariates | 6,171,574 | 6.06 [5.27, 6.96] |
+| Threshold τ = 0.5 / 0.7 / 1.0 | 6,171,574 | 5.52 / 5.93 / 5.81 |
+| Watch ratio, fractional logit | 6,171,574 | 3.76 [3.44, 4.11] |
+| Excluding zero play time | 5,016,225 | 6.11 [5.26, 7.09] |
+| Hour-of-day control | 6,171,574 | 6.04 [5.20, 7.02] |
+
+Average marginal effect: **+14.9 p.p.** [14.0, 15.7]. E-value: 4.3 (lower CI limit: 4.0).
+
 ![Latency Plot](reports/figures/fig1_latency_vs_load.png)
 
 **Figure 1.** Completion rate (% of views) per recommendation scenario (tab). Error bars: 95% bootstrap CI.
+Scenarios are categories, so points are not joined by lines; 99.1% of random views are in scenario 1.
 The file name follows the course template; "load" here is the recommendation scenario because this study has no request-rate benchmark.
 
 ![Distribution Plot](reports/figures/fig2_distribution_boxplot.png)
 
-**Figure 2.** (a) Watch time and (b) video duration by exposure type, log scale. Box = p25–p75, line = median,
-notch = 95% bootstrap CI of the median, whiskers = 1.5·IQR. Vector versions (`.pdf`) are in `reports/figures/`.
+**Figure 2.** (a) Watch time of views with watch time > 0 and (b) video duration by exposure type, log scale.
+Box = p25–p75, line = median, whiskers = 1.5·IQR. Zero watch times (18.8% of personalized and 0.9% of random views)
+cannot be drawn on a log axis and are left out of panel (a). Vector versions (`.pdf`) are in `reports/figures/`.
 
 **Interpretation and limitations.** The study is observational, so any difference is an adjusted association, not a causal effect.
-Random exposure draws from a small video pool, so the groups may differ in video type (see Figure 2b). Completion measures engagement, not satisfaction.
+Random exposure draws from a small video pool; comparing the same videos with video fixed effects lowers the OR to 4.65,
+so the pool explains part, but not most, of the association. Completion measures engagement, not satisfaction.
 See `docs/methodology_card.md` for all threats to validity.
 
 ## Domain Model
@@ -152,7 +203,9 @@ See `docs/methodology_card.md` for all threats to validity.
 The formal problem definition (target variable, logistic model, binary cross-entropy loss, metrics, guardrails, notation table
 and a data-flow diagram) is in [`docs/domain_model.md`](docs/domain_model.md).
 
-## Reproducing Task 3
+## Reproducing Task 3 (step by step)
+
+`python run_all.py` runs the same steps; the commands below run them one by one.
 
 ```bash
 pip install -r requirements.txt -r requirements-notebook.txt
@@ -164,6 +217,12 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/01_data_analysis.i
 
 The raw logs (about 850 MB) must be in `data/raw/` (see below). Only the small processed files are tracked by git.
 `src/visualize.py` needs only `data/processed/`, so the figures can be rebuilt without the raw data.
+
+## Pre-committed analysis plan
+
+The model, the decision rule and guardrails G1-G4 were committed on 12 Oct 2026 (`aca07f1` config, `b2000f0`
+`src/main.py`), before the first full-data results were committed on 5 Nov 2026 (`3560dea`). The sensitivity
+analyses in `src/robustness.py` were added after peer review (Dec 2026) and are exploratory.
 
 ## Dataset Citation
 
