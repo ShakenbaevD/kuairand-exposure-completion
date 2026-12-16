@@ -181,13 +181,13 @@ All models: logistic regression with standard errors clustered by user (`outputs
 
 Average marginal effect: **+14.9 p.p.** [14.0, 15.7]. E-value: 4.3 (lower CI limit: 4.0).
 
-![Latency Plot](reports/figures/fig1_latency_vs_load.png)
+![Completion rate by scenario](reports/figures/fig1_latency_vs_load.png)
 
 **Figure 1.** Completion rate (% of views) per recommendation scenario (tab). Error bars: 95% bootstrap CI.
 Scenarios are categories, so points are not joined by lines; 99.1% of random views are in scenario 1.
 The file name follows the course template; "load" here is the recommendation scenario because this study has no request-rate benchmark.
 
-![Distribution Plot](reports/figures/fig2_distribution_boxplot.png)
+![Watch time and duration by exposure](reports/figures/fig2_distribution_boxplot.png)
 
 **Figure 2.** (a) Watch time of views with watch time > 0 and (b) video duration by exposure type, log scale.
 Box = p25–p75, line = median, whiskers = 1.5·IQR. Zero watch times (18.8% of personalized and 0.9% of random views)
@@ -215,7 +215,7 @@ python src/visualize.py --config configs/config.yaml     # reports/figures/*.pdf
 jupyter nbconvert --to notebook --execute --inplace notebooks/01_data_analysis.ipynb
 ```
 
-The raw logs (about 850 MB) must be in `data/raw/` (see below). Only the small processed files are tracked by git.
+The raw logs (about 850 MB) must be in `data/raw/` (see "Running on the Full Dataset" above). Only the small processed files are tracked by git.
 `src/visualize.py` needs only `data/processed/`, so the figures can be rebuilt without the raw data.
 
 ## Pre-committed analysis plan
@@ -223,6 +223,27 @@ The raw logs (about 850 MB) must be in `data/raw/` (see below). Only the small p
 The model, the decision rule and guardrails G1-G4 were committed on 12 Oct 2026 (`aca07f1` config, `b2000f0`
 `src/main.py`), before the first full-data results were committed on 5 Nov 2026 (`3560dea`). The sensitivity
 analyses in `src/robustness.py` were added after peer review (Dec 2026) and are exploratory.
+
+## Design trade-offs
+
+- **Logistic regression, not a causal ML model.** The outcome is binary and the question is one adjusted effect
+  size with a pre-committed one-sided test, so a logit with user-clustered errors is the simplest model that answers it.
+  Robustness to the model form is checked with splines, fixed effects and a fractional logit (Table III).
+- **Regression adjustment, not propensity-score matching.** 99.1% of random views are in one scenario and the groups
+  differ in size by a factor of 147, so we compare within scenario 1, within user and within video instead.
+- **Compute.** 6.17 M views fit in 8 GB of RAM; a dense design with 1,000 user dummies would need
+  about 49 GB, so fixed effects are absorbed in our own Newton solver, which reproduces statsmodels without fixed
+  effects (`python src/robustness.py --self-test`). Watch-time quantile CIs are bootstrapped on a seeded sample
+  of at most 50,000 views per group, so they are approximate.
+
+## Ethics and data use
+
+KuaiRand-1K is a public research dataset released by Kuaishou; user and video IDs are anonymized, and we neither
+use personal data nor try to re-identify anyone. We use the logs under the terms published on kuairand.com and do not
+redistribute them (raw data are excluded by `.gitignore`). The study only analyses existing logs: we exposed no user
+to any intervention. Completion measures engagement, not wellbeing. A recommender tuned only for completion can
+reward compulsive viewing (see Saig and Rosenfeld, ICML 2023, on suggesting breaks), so our effect size must not be
+read as evidence that more personalization is better for users.
 
 ## Dataset Citation
 
