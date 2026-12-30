@@ -1,5 +1,7 @@
 # Personalized vs. Random Exposure and Video Completion Rate (KuaiRand-1K)
 
+[![Tests](https://github.com/ShakenbaevD/kuairand-exposure-completion/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ShakenbaevD/kuairand-exposure-completion/actions/workflows/tests.yml)
+
 **Authors:** Azamat Zhumanov, Diyar Shakenbayev
 **Repository:** https://github.com/ShakenbaevD/kuairand-exposure-completion
 
@@ -72,6 +74,9 @@ where `exposure = 1 - is_rand` (1 = personalized, baseline = random).
 │   ├── robustness.py        # peer-review sensitivity analyses: Table III, AME, E-value
 │   ├── visualize.py         # README figures
 │   └── make_paper_figs.py   # Fig. 2 of the paper
+├── tests/test_analysis.py   # synthetic inputs, model checks and CLI tests
+├── .github/workflows/tests.yml
+├── requirements-test.txt
 ├── Dockerfile
 ├── requirements.txt         # exact version pins
 ├── requirements-notebook.txt
@@ -84,6 +89,24 @@ where `exposure = 1 - is_rand` (1 = personalized, baseline = random).
 - Python 3.13.9 (or Docker)
 - Packages from `requirements.txt` (all versions pinned exactly)
 - For the full run: KuaiRand-1K files in `data/raw/` (several hundred MB, free disk space recommended)
+
+## Automated tests
+
+Run the [test suite](tests/test_analysis.py) from the repository root with Python 3.13.9. It uses synthetic examples and the small CSV files already in this repository. No KuaiRand download is required.
+
+```bash
+python -m pip install -r requirements-test.txt
+python -m pytest -q tests
+```
+
+With the original study dependencies installed, the same suite also runs with `python -m unittest discover -s tests -v`.
+
+- Check exposure coding, prior activity, invalid rows and the exact 90% and 100% completion boundaries.
+- Enumerate all four paired draws for a two-user bootstrap, preserving each user's views in both arms.
+- Verify a known odds ratio of 9 and its user-clustered standard error. Compare the custom solver against statsmodels with and without fixed effects.
+- Exercise all four guardrails, the one-sided significance cutoff and an end-to-end sample run in a temporary directory.
+
+[GitHub Actions](https://github.com/ShakenbaevD/kuairand-exposure-completion/actions/workflows/tests.yml) runs pytest on pushes and pull requests. These checks cover the analysis logic. Reproducing the published estimates still requires the full logs.
 
 ## Quickstart (sample data, ~1 minute)
 
